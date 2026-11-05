@@ -80,20 +80,32 @@
         });
 
       # opencode напрямую из репозитория anomalyco/opencode
-      # smoke-тест в script/build.ts падает с SIGKILL в sandbox nix на macOS — отключаем
-      opencode-latest = (opencode-src.packages.${pkgs.system}.default).overrideAttrs (old: {
-        postPatch = (old.postPatch or "") + ''
-          substituteInPlace packages/opencode/script/build.ts \
-            --replace-fail 'if (item.os === process.platform && item.arch === process.arch && !item.abi) {' 'if (false) {'
-        '';
-        # генерация completions запускает бинарник — падает в sandbox;
-        # вместо этого переподписываем бинарник adhoc: bun compile ломает подпись,
-        # и macOS убивает процесс (exit 137)
-        postInstall = ''
-          /usr/bin/codesign --force --sign - "$out/bin/.opencode-wrapped"
-        '';
-        doInstallCheck = false;
-      });
+      # в dev nix/hashes.json отстаёт от bun.lock — задаём актуальный хеш node_modules
+      opencode-latest =
+        let
+          base = opencode-src.packages.${pkgs.system}.default;
+          node_modules = base.node_modules.override {
+            hash = "sha256-TIekDjso/gIxG7t6+Hvi00wx+aB1jUpUUdP4Red6YkQ=";
+          };
+        in
+        (base.override { inherit node_modules; }).overrideAttrs (old: {
+          # Bun подменяет npm-пакет ws встроенным модулем, в котором нет
+          # extension/subprotocol — собранный бинарник падает на старте.
+          # Подменяем спецификатор на абсолютный путь к npm wrapper.mjs:
+          # бандлер резолвит его как файл, а не как builtin-пакет bun.
+          preBuild = ''
+            ws_wrapper="$(cd packages/cli && node -p 'require("path").dirname(require.resolve("ws/package.json")) + "/wrapper.mjs"')"
+            substituteInPlace packages/cli/script/build.ts \
+              --replace-fail '} from "ws"' "} from \"$ws_wrapper\""
+          '';
+          # генерация completions запускает бинарник — падает в sandbox;
+          # вместо этого переподписываем бинарник adhoc: bun compile ломает подпись,
+          # и macOS убивает процесс (exit 137)
+          postInstall = ''
+            /usr/bin/codesign --force --sign - "$out/bin/.opencode-wrapped"
+          '';
+          doInstallCheck = false;
+        });
 
       # torrentTUI — красивый TUI-торрент-клиент (ratatui + librqbit), в nixpkgs нет — релизный бинарь
       # мажорные релизы: https://github.com/thijsvos/torrentTUI/releases, sha256 брать из digest ассета
@@ -235,6 +247,8 @@
         fastfetch
 
         google-chrome
+
+        pkgs-25-11.golden-cheetah # тренировки на велостанке по мощности (опенсорс-аналог Zwift); из 25.11 — в 26.05/unstable сборка сломана
 
         pkgs-25-11.renpy
 
