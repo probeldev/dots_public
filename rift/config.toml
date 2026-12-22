@@ -182,16 +182,28 @@ distance_pct = 0.08
 haptics_enabled = true
 haptic_pattern = "level_change"
 
-# Window snapping / drag-swap behavior
-[settings.window_snapping]
-# Fraction threshold (0.0..1.0) specifying how much of the dragged window
-# area must be overlapped by a candidate window in order to trigger a
-# swap while dragging. Typical values are around 0.2–0.4.
-# If you prefer more aggressive swapping, lower the value; increase it
-# to require greater overlap before a swap occurs.
-drag_swap_fraction = 0.3
+# Mouse move and tiled-window drop behavior (было [settings.window_snapping] до 0.8)
+[settings.drag_drop]
+# Disable to leave all mouse gestures entirely to macOS and applications.
+enabled = true
+# Modifier used with action1/action2: cmd | alt | shift | ctrl | fn
+modifier = "fn"
+# Left-button and right-button actions: move | resize | none
+action1 = "move"
+action2 = "none"
+# Action when a tiled window is dropped in another tile's center zone: swap | stack
+drop_action = "swap"
+# Depth of each edge zone as a fraction of the destination window (0.10..=0.45)
+drop_zone_fraction = 0.25
+# Show a translucent drop preview overlay
+preview = true
 
 [virtual_workspaces]
+# Модель воркспейсов:
+# - per_display: у каждого дисплея свой набор воркспейсов (поведение до 0.8)
+# - global: один общий набор на все дисплеи, воркспейс живёт на одном дисплее
+# В 0.8+ дефолт стал global (breaking) — здесь явно оставлено прежнее поведение.
+mode = "per_display"
 # Virtual workspaces
 # - enabled: if false, rift behaves like a simple tiling WM with a single space
 # - default_workspace_count: number of workspaces to create on startup (1–32)

@@ -6,6 +6,9 @@ quicklook = [
 quicktime = [
 	{ run = "open -a 'QuickTime Player' %s", orphan = true, desc = "QuickTime Player", for = "macos" },
 ]
+flick = [
+	{ run = "open -a Flick %s", orphan = true, desc = "Flick", for = "macos" },
+]
 vlc = [
 	{ run = "open -a VLC %s", orphan = true, desc = "VLC", for = "macos" },
 ]
@@ -26,4 +29,4 @@ use  = [ "quicklook", "open", "edit" ]
 
 [[open.prepend_rules]]
 mime = "video/*"
-use  = [ "quicklook", "quicktime", "vlc", "open" ]
+use  = [ "flick", "quicklook", "quicktime", "vlc", "open" ]

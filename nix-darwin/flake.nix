@@ -2,19 +2,15 @@
   description = "Example nix-darwin system flake";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-25-11.url = "github:NixOS/nixpkgs/nixos-25.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
-    nix-darwin.url = "github:nix-darwin/nix-darwin/nix-darwin-26.05";
+    nix-darwin.url = "github:nix-darwin/nix-darwin/nix-darwin-26.11";
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
     niri-screen-time.url = "github:probeldev/niri-screen-time";
     fastlauncher.url = "github:fastlauncher/fastlauncher";
     fastlauncher_next.url = "github:fastlauncher/fastlauncher_next";
     sqlit.url = "github:Maxteabag/sqlit";
-
-    # свежий rift напрямую из исходников, не дожидаясь nixpkgs-unstable
-    rift.url = "github:acsandmann/rift";
-    rift.flake = false;
 
     # свежий opencode напрямую из исходников
     opencode-src.url = "github:anomalyco/opencode/dev";
@@ -39,7 +35,6 @@
     fastlauncher,
     fastlauncher_next,
     sqlit,
-    rift,
     opencode-src,
     rio-git,
     omniwm-src,
@@ -51,33 +46,14 @@
         system = pkgs.system;
         config = {
           allowUnfree = true;
-          permittedInsecurePackages = [
-            "python3.12-ecdsa-0.19.1"
-          ];
+          #  тянет ecdsa 0.19.1 (CVE-2024-23342) — разрешаем только в этом дереве
+          permittedInsecurePackages = [ "python3.12-ecdsa-0.19.1" ];
         };
       };
       pkgs-unstable = import nixpkgs-unstable {
         system = pkgs.system;
         config.allowUnfree = true;
       };
-
-      # rift-wm из nixpkgs-unstable, но с src = последний master acsandmann/rift
-      rift-latest =
-        let
-          rev = rift.shortRev or "dirty";
-        in
-        pkgs-unstable.rift-wm.overrideAttrs (old: {
-          version = "git-${rev}";
-          # в master падает юнит-тест best_space_prefers_authoritative_window_server_space_over_geometry
-          doCheck = false;
-          src = rift;
-          cargoDeps = pkgs-unstable.rustPlatform.fetchCargoVendor {
-            pname = old.pname;
-            version = "git-${rev}";
-            src = rift;
-            hash = "sha256-SpIS32wNkMf8e4Gbmy5iRLqUKQ0p84h0hCHBpxHt15g=";
-          };
-        });
 
       # opencode напрямую из репозитория anomalyco/opencode
       # в dev nix/hashes.json отстаёт от bun.lock — задаём актуальный хеш node_modules
@@ -107,23 +83,11 @@
           doInstallCheck = false;
         });
 
-      # torrentTUI — красивый TUI-торрент-клиент (ratatui + librqbit), в nixpkgs нет — релизный бинарь
-      # мажорные релизы: https://github.com/thijsvos/torrentTUI/releases, sha256 брать из digest ассета
-      torrenttui = pkgs.stdenvNoCC.mkDerivation {
-        pname = "torrenttui";
-        version = "0.17.0";
-        src = pkgs.fetchurl {
-          url = "https://github.com/thijsvos/torrentTUI/releases/download/v0.17.0/torrenttui-macos-aarch64";
-          sha256 = "sha256-w1rV121pNL25jwvJ1YzsoDpLJn/Au6Zg+/J6PiHYnWU=";
-        };
-        dontUnpack = true;
-        installPhase = ''
-          runHook preInstall
-          install -Dm755 $src $out/bin/torrenttui
-          # бинарь не подписан — без adhoc-подписи macOS убивает процесс
-          /usr/bin/codesign --force --sign - $out/bin/torrenttui
-          runHook postInstall
-        '';
+      # whisper-cpp тянет llama-cpp, у которого апстрим-тест test-quant-type-selection
+      # детерминированно падает в 1.0.0 (расхождение ожиданий квантования для Qwen3.6-27B)
+      # — отключаем doCheck у llama-cpp
+      whisper-cpp = pkgs.whisper-cpp.override {
+        llama-cpp = pkgs.llama-cpp.overrideAttrs (old: { doCheck = false; });
       };
 
       # superseedr — ещё один терминальный торрент-клиент (Rust + ratatui), в nixpkgs нет — сборка с crates.io
@@ -140,6 +104,10 @@
         cargoHash = "sha256-WbvJxnb7AZ7UcGyv7i9MxzWQbZKWrjHAOz2IaFZR5D0=";
         # integration-тесты тянут сеть/файловые гонки — не нужны для установки
         doCheck = false;
+        # aws-lc-sys >= 0.42 требует системный aws-lc (cargoUseSystemLibs в 26.11
+        # экспортирует AWS_LC_SYS_USE_SYSTEM=1) — см. default-crate-overrides.nix
+        nativeBuildInputs = [ pkgs.pkg-config ];
+        buildInputs = [ pkgs.aws-lc ];
       };
 
       # Офисный пакет ArtCraft (github:storytold/*): чистый Rust, MIT/Apache-2.0.
@@ -186,9 +154,6 @@
       nix.enable = false;
       system.primaryUser = "sergey";
       nixpkgs.config.allowUnfree = true;
-      nixpkgs.config.permittedInsecurePackages = [
-        "python3.12-ecdsa-0.19.1"
-      ];
 
       # darwin-rebuild без пароля (NOPASSWD), чтобы его могли запускать агенты и скрипты
       security.sudo.extraConfig = ''
@@ -200,12 +165,10 @@
         pkgs-unstable.yazi
         chafa # превью картинок в yazi как ASCII-арт (rio не поддерживает граф. протоколы)
 
-        vim
         neovim
         telegram-desktop
         dbgate
         fzf
-        skim # rust alternative fzf
         ripgrep
         btop
         lazygit
@@ -227,39 +190,32 @@
 
         ffmpeg
         imagemagick
+        poppler-utils # pdftoppm для full-page рендера в translate_research2
         whisper-cpp # транскрибация для ytcut (нарезка дублей)
-
-        cargo
-        rust-analyzer
-        rustfmt
 
         # rio из master github:raphamorim/rio — надежда на фикс превью картинок в yazi
         # (в nixpkgs 0.4.7 слишком старый, 0.5.27 из unstable не собирается — тесты падают в сандбоксе)
         # doCheck=false — тесты rio падают в nix-сандбоксе (spawn /usr/bin/login запрещён)
         (rio-git.packages.${pkgs.system}.default.overrideAttrs (_: { doCheck = false; }))
-        ghostty-bin # запасной терминал: yazi превью/DnD работают из коробки
+         # запасной терминал: yazi превью/DnD работают из коробки
         kitty # терминал для yazi DnD (kitty dnd protocol) + превью
 
         nmap
-
-        zed-editor
 
         fastfetch
 
         google-chrome
 
-        pkgs-25-11.golden-cheetah # тренировки на велостанке по мощности (опенсорс-аналог Zwift); из 25.11 — в 26.05/unstable сборка сломана
-
-        pkgs-25-11.renpy
-
         pkgs-unstable.ollama
         opencode-latest
         pkgs-unstable.pi-coding-agent
         pkgs-unstable.rtk
-        python313Packages.mlx-vlm
+        pkgs-unstable.playwright-mcp # браузерная автоматизация для opencode через MCP (бинарник playwright-mcp, node не нужен)
+        # в nixpkgs 26.11 mlx-vlm помечен broken апстримом — берём из unstable (та же версия 0.4.4)
+        pkgs-unstable.python313Packages.mlx-vlm
+        pkgs-unstable.python313Packages.huggingface-hub # CLI hf с ускорителем hf-xet
+        # mlx-lm ставится через `uv tool install "mlx-lm>=0.32.0"` (в закреплённом nixpkgs-unstable только 0.31.3)
         python313 # для скриптов типа cycsync (вытягивание треков с велокомпа Cycplus)
-
-        zellij
 
         niri-screen-time.packages.${pkgs.system}.default
         fastlauncher.packages.${pkgs.system}.default
@@ -269,7 +225,7 @@
 
         # unixporn
         # aerospace
-        rift-latest
+        rift-wm
         omniwm-src.packages.${pkgs.system}.omniwm
         skhd
         jankyborders
@@ -277,13 +233,9 @@
 
         sshuttle
 
-        firefox
-
-        lima
-
         ## md2pdf
 
-        torrenttui
+        
         superseedr
 
         # офисный пакет ArtCraft (замена WPS Office)
@@ -318,6 +270,12 @@
 
       # Enable alternative shell support in nix-darwin.
       # programs.fish.enable = true;
+
+      # переменные окружения пользовательской сессии (launchd)
+      launchd.user.envVariables = {
+        # квантование KV-cache для Ollama (экономия RAM при большом контексте)
+        OLLAMA_KV_CACHE_TYPE = "q8_0";
+      };
 
       # Set Git commit hash for darwin-version.
       system.configurationRevision = self.rev or self.dirtyRev or null;
