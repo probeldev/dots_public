@@ -30,6 +30,9 @@
   boot.loader.grub.device = "nodev";
   boot.loader.grub.useOSProber = true;
   boot.loader.grub.efiSupport = true;
+  # HiDPI (2x) scaling for GRUB menu on 2560x1440 display
+  boot.loader.grub.font = "${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSansMono.ttf";
+  boot.loader.grub.fontSize = 22;
   boot.kernelPackages = pkgs.linuxPackages_zen;
 
 

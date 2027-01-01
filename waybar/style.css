@@ -75,3 +75,8 @@
 #custom-icon_menu {
 	font-size: 25px;
 }
+
+/* Center workspace labels */
+#workspaces button label {
+    min-width: 28px;
+}
