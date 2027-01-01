@@ -17,6 +17,7 @@
   imports =
     [ # Include the results of the hardware scan.
       ./hardware-configuration.nix
+      ./ollama.nix
     ];
 
 
@@ -192,7 +193,7 @@
      nodejs
      vtsls
      jq
-     nodePackages.prettier
+     prettier
      gcc
      gnumake
 
@@ -205,6 +206,7 @@
      pfetch
      ghostty
      waybar
+     ironbar
      git
      btop
 
@@ -271,7 +273,7 @@
      wget
      ripgrep
 
-     xorg.xmodmap
+     xmodmap
 
 
      fastlauncher.packages.${stdenv.hostPlatform.system}.default
@@ -343,7 +345,7 @@ services.flatpak.enable = true;
       libraries =
         (pkgs.steam-run.args.multiPkgs pkgs)
         ++ (with pkgs; [
-          xorg.libxkbfile
+          libxkbfile
           icu
         ]);
     };

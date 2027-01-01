@@ -8,7 +8,7 @@
     "spacing": 4,
     "modules-left": ["custom/icon_menu", "niri/workspaces", "sway/mode", "sway/scratchpad", "custom/media"],
     "modules-center": ["clock"],
-    "modules-right": ["mpd", "pulseaudio", "niri/language", "battery#bat2", "tray", "custom/icon_logout"],
+    "modules-right": ["pulseaudio", "niri/language", "battery#bat2", "tray", "custom/icon_logout"],
     "keyboard-state": {
         "numlock": true,
         "capslock": true,
